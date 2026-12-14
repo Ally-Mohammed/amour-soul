@@ -1,0 +1,194 @@
+-- Amour & Soul — MySQL schema (XAMPP / MariaDB). Import via phpMyAdmin or just run install.php
+CREATE DATABASE IF NOT EXISTS amour_soul CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+USE amour_soul;
+
+CREATE TABLE IF NOT EXISTS users (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  name VARCHAR(80) NOT NULL,
+  email VARCHAR(160) NOT NULL UNIQUE,
+  password_hash VARCHAR(255) NOT NULL,
+  gender ENUM('woman','man','nonbinary') NOT NULL DEFAULT 'woman',
+  seeking ENUM('woman','man','everyone') NOT NULL DEFAULT 'everyone',
+  dob DATE NOT NULL,
+  city VARCHAR(80) DEFAULT 'Mombasa',
+  area VARCHAR(80) DEFAULT NULL,
+  occupation VARCHAR(120) DEFAULT NULL,
+  bio VARCHAR(500) DEFAULT NULL,
+  intent ENUM('marriage','serious','casual','friendship','new_in_town') NOT NULL DEFAULT 'serious',
+  heart_compass VARCHAR(300) DEFAULT NULL,
+  dream_canvas VARCHAR(300) DEFAULT NULL,
+  voice_intro VARCHAR(255) DEFAULT NULL,
+  voice_caption VARCHAR(160) DEFAULT NULL,
+  photo VARCHAR(255) DEFAULT NULL,
+  whatsapp VARCHAR(20) DEFAULT NULL,
+  verified TINYINT(1) NOT NULL DEFAULT 0,
+  is_vip TINYINT(1) NOT NULL DEFAULT 0,
+  vip_until DATETIME DEFAULT NULL,
+  role ENUM('member','admin') NOT NULL DEFAULT 'member',
+  incognito TINYINT(1) NOT NULL DEFAULT 0,
+  theme ENUM('light','dark') NOT NULL DEFAULT 'light',
+  last_active DATETIME DEFAULT CURRENT_TIMESTAMP,
+  created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+  INDEX (city), INDEX (gender), INDEX (last_active)
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS user_interests (
+  user_id INT NOT NULL, tag VARCHAR(40) NOT NULL,
+  PRIMARY KEY (user_id, tag),
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS swipes (
+  from_id INT NOT NULL, to_id INT NOT NULL,
+  action ENUM('like','super','pass') NOT NULL,
+  note VARCHAR(200) DEFAULT NULL,
+  created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (from_id, to_id),
+  FOREIGN KEY (from_id) REFERENCES users(id) ON DELETE CASCADE,
+  FOREIGN KEY (to_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS messages (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  from_id INT NOT NULL, to_id INT NOT NULL,
+  kind ENUM('text','voice','image','system') NOT NULL DEFAULT 'text',
+  body TEXT, media VARCHAR(255) DEFAULT NULL, duration SMALLINT DEFAULT NULL,
+  created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+  read_at DATETIME DEFAULT NULL,
+  INDEX (from_id,to_id), INDEX (to_id,read_at),
+  FOREIGN KEY (from_id) REFERENCES users(id) ON DELETE CASCADE,
+  FOREIGN KEY (to_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS typing (
+  from_id INT NOT NULL, to_id INT NOT NULL, at DATETIME NOT NULL,
+  PRIMARY KEY (from_id,to_id)
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS whatsapp_consent (
+  user_id INT NOT NULL, partner_id INT NOT NULL,
+  created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (user_id,partner_id)
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS posts (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  user_id INT NOT NULL, body VARCHAR(1000) NOT NULL,
+  media VARCHAR(255) DEFAULT NULL, mood VARCHAR(40) DEFAULT NULL,
+  audience ENUM('everyone','matches') DEFAULT 'everyone',
+  created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+  INDEX (created_at),
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS post_reactions (
+  post_id INT NOT NULL, user_id INT NOT NULL, emoji VARCHAR(8) DEFAULT 'heart',
+  PRIMARY KEY (post_id,user_id),
+  FOREIGN KEY (post_id) REFERENCES posts(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS comments (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  post_id INT NOT NULL, user_id INT NOT NULL, body VARCHAR(400) NOT NULL,
+  created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (post_id) REFERENCES posts(id) ON DELETE CASCADE,
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS stories (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  user_id INT NOT NULL, caption VARCHAR(80) NOT NULL, media VARCHAR(255) DEFAULT NULL,
+  created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+  expires_at DATETIME NOT NULL,
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS polls (
+  id INT AUTO_INCREMENT PRIMARY KEY, question VARCHAR(200) NOT NULL,
+  option_a VARCHAR(100) NOT NULL, option_b VARCHAR(100) NOT NULL,
+  active TINYINT(1) DEFAULT 1
+) ENGINE=InnoDB;
+CREATE TABLE IF NOT EXISTS poll_votes (
+  poll_id INT NOT NULL, user_id INT NOT NULL, choice ENUM('a','b') NOT NULL,
+  PRIMARY KEY (poll_id,user_id)
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS daily_questions (
+  id INT AUTO_INCREMENT PRIMARY KEY, question VARCHAR(220) NOT NULL, subtitle VARCHAR(220) DEFAULT NULL, active_on DATE NOT NULL
+) ENGINE=InnoDB;
+CREATE TABLE IF NOT EXISTS daily_answers (
+  id INT AUTO_INCREMENT PRIMARY KEY, question_id INT NOT NULL, user_id INT NOT NULL,
+  answer VARCHAR(400) NOT NULL, created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE (question_id,user_id)
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS events (
+  id INT AUTO_INCREMENT PRIMARY KEY, title VARCHAR(120) NOT NULL, venue VARCHAR(160) NOT NULL,
+  city VARCHAR(80) NOT NULL, starts_at DATETIME NOT NULL, capacity SMALLINT DEFAULT 30, emoji VARCHAR(40) DEFAULT 'event'
+) ENGINE=InnoDB;
+CREATE TABLE IF NOT EXISTS event_rsvps (
+  event_id INT NOT NULL, user_id INT NOT NULL, PRIMARY KEY (event_id,user_id)
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS notifications (
+  id INT AUTO_INCREMENT PRIMARY KEY, user_id INT NOT NULL,
+  type VARCHAR(20) NOT NULL, text VARCHAR(220) NOT NULL, link VARCHAR(160) DEFAULT NULL,
+  is_read TINYINT(1) DEFAULT 0, created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+  INDEX (user_id,is_read)
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS blocks (
+  blocker_id INT NOT NULL, blocked_id INT NOT NULL, reason VARCHAR(200) DEFAULT NULL,
+  is_report TINYINT(1) DEFAULT 0, created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (blocker_id,blocked_id)
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS payments (
+  id INT AUTO_INCREMENT PRIMARY KEY, user_id INT NOT NULL, plan VARCHAR(20) NOT NULL,
+  amount INT NOT NULL, mpesa_code VARCHAR(20) NOT NULL,
+  status ENUM('pending','approved','rejected') DEFAULT 'pending',
+  created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+-- ===== v2 additions =====
+CREATE TABLE IF NOT EXISTS user_photos (
+  id INT AUTO_INCREMENT PRIMARY KEY, user_id INT NOT NULL, file VARCHAR(255) NOT NULL, sort TINYINT DEFAULT 0,
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+CREATE TABLE IF NOT EXISTS profile_views (
+  viewer_id INT NOT NULL, viewed_id INT NOT NULL, day DATE NOT NULL, created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (viewer_id, viewed_id, day), INDEX (viewed_id, created_at)
+) ENGINE=InnoDB;
+CREATE TABLE IF NOT EXISTS quiz_answers (
+  user_id INT NOT NULL, qid TINYINT NOT NULL, answer TINYINT NOT NULL, PRIMARY KEY (user_id, qid),
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+CREATE TABLE IF NOT EXISTS date_proposals (
+  id INT AUTO_INCREMENT PRIMARY KEY, from_id INT NOT NULL, to_id INT NOT NULL,
+  title VARCHAR(100) NOT NULL, place VARCHAR(160) NOT NULL, starts_at DATETIME NOT NULL,
+  status ENUM('pending','accepted','declined') DEFAULT 'pending', created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (from_id) REFERENCES users(id) ON DELETE CASCADE, FOREIGN KEY (to_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+CREATE TABLE IF NOT EXISTS safe_shares (
+  token CHAR(24) PRIMARY KEY, user_id INT NOT NULL, partner_name VARCHAR(80) NOT NULL, place VARCHAR(160) NOT NULL,
+  starts_at DATETIME NOT NULL, checked_in_at DATETIME DEFAULT NULL, created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS muted_chats (
+  user_id INT NOT NULL, partner_id INT NOT NULL, created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (user_id, partner_id),
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS outbox (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  kind VARCHAR(20) NOT NULL, subject VARCHAR(160) NOT NULL, payload MEDIUMTEXT NOT NULL,
+  status ENUM('pending','sent','failed','needs_activation') NOT NULL DEFAULT 'pending',
+  response VARCHAR(500) DEFAULT NULL, ip VARCHAR(45) DEFAULT NULL,
+  attempts SMALLINT NOT NULL DEFAULT 0, last_try DATETIME DEFAULT NULL,
+  is_read TINYINT(1) NOT NULL DEFAULT 0,
+  created_at DATETIME DEFAULT CURRENT_TIMESTAMP, sent_at DATETIME DEFAULT NULL,
+  INDEX (status), INDEX (kind), INDEX (created_at)
+) ENGINE=InnoDB;
