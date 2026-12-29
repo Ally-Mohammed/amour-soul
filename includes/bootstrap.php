@@ -1,7 +1,15 @@
 <?php
 require_once __DIR__ . '/../config/config.php';
 ini_set('display_errors', DEBUG ? '1' : '0');
-if (DEBUG) { error_reporting(E_ALL); } else { error_reporting(0); }
+ini_set('log_errors', '1');
+ini_set('error_log', 'php://stderr');
+error_reporting(E_ALL);
+set_exception_handler(function (Throwable $ex) {
+    error_log('[AmourSoul] ' . $ex::class . ': ' . $ex->getMessage() . ' in ' . $ex->getFile() . ':' . $ex->getLine());
+    if (!headers_sent()) http_response_code(500);
+    echo DEBUG ? ('<pre>' . htmlspecialchars((string)$ex) . '</pre>') : '<h2 style="font-family:sans-serif">Service temporarily unavailable.</h2><p style="font-family:sans-serif">Please check back shortly.</p>';
+    exit;
+});
 date_default_timezone_set('Africa/Nairobi');
 $isHttps = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https');
 session_set_cookie_params(['httponly' => true, 'samesite' => 'Lax', 'secure' => $isHttps]);
@@ -16,18 +24,24 @@ function db(): PDO {
         PDO::ATTR_EMULATE_PREPARES => false,
     ];
     if (DB_SSL || (!in_array(DB_HOST, ['127.0.0.1', 'localhost', '::1'], true) && !str_starts_with(DB_HOST, '192.168.'))) {
+        $ca = null;
+        foreach (['/etc/ssl/certs/ca-certificates.crt', '/etc/pki/tls/certs/ca-bundle.crt', '/etc/ssl/cert.pem'] as $cand) {
+            if (is_file($cand)) { $ca = $cand; break; }
+        }
+        $caVal = $ca ?? true;
         if (defined('Pdo\Mysql::ATTR_SSL_CA')) {
-            $opts[\Pdo\Mysql::ATTR_SSL_CA] = true;
+            $opts[\Pdo\Mysql::ATTR_SSL_CA] = $caVal;
             $opts[\Pdo\Mysql::ATTR_SSL_VERIFY_SERVER_CERT] = false;
         } else {
-            $opts[1009] = true;
+            $opts[1009] = $caVal;
             $opts[1014] = false;
         }
     }
     try {
         $pdo = new PDO($dsn, DB_USER, DB_PASS, $opts);
         $pdo->exec("SET time_zone = '+03:00'");
-    } catch (PDOException $e) {
+    } catch (Throwable $e) {
+        error_log('[AmourSoul DB] ' . $e->getMessage());
         http_response_code(500);
         die('<h2 style="font-family:sans-serif">Service temporarily unavailable.</h2><p style="font-family:sans-serif">Please check back shortly.</p>');
     }
