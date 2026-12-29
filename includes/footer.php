@@ -278,10 +278,10 @@
 </div>
 <!-- ===== /Voice Studio Modal ===== -->
 
-<script src="<?= url('assets/js/app.js') ?>?v=36"></script>
-<script src="<?= url('assets/js/modern.js') ?>?v=36"></script>
-<script src="<?= url('assets/js/photo-studio.js') ?>?v=36"></script>
-<?php foreach (($scripts ?? []) as $_js): ?><script src="<?= url('assets/js/' . $_js) ?>?v=36"></script><?php endforeach; ?>
+<script src="<?= url('assets/js/app.js') ?>?v=37"></script>
+<script src="<?= url('assets/js/modern.js') ?>?v=37"></script>
+<script src="<?= url('assets/js/photo-studio.js') ?>?v=37"></script>
+<?php foreach (($scripts ?? []) as $_js): ?><script src="<?= url('assets/js/' . $_js) ?>?v=37"></script><?php endforeach; ?>
 </body></html>
 
 

@@ -65,14 +65,22 @@ require __DIR__ . '/includes/header.php'; ?>
           <div class="grow small muted" id="profilePhotoLabel"><?= photo_url($me) ? 'Current profile photo' : 'No profile photo yet' ?></div>
           <button type="button" class="btn btn-glass btn-sm" id="removePhotoBtn" data-remove-photo data-confirm="Your profile photo will be removed and replaced with your initial." data-confirm-title="Remove profile photo?" data-confirm-btn="Remove" data-danger data-confirm-icon="delete" style="color:#ba1a1a" <?= photo_url($me) ? '' : 'disabled' ?>><?= icon('delete') ?> Remove</button>
         </div>
-        <div class="row" style="gap:.5rem"><input class="input" id="photo" type="file" name="photo" accept="image/*"><button type="button" class="btn btn-glass btn-sm" data-open-photo-studio><?= icon('auto_fix_high') ?> Studio</button></div>
+        <div class="row" style="gap:.5rem;flex-wrap:wrap">
+          <input class="input photo-file-desktop" id="photo" type="file" name="photo" accept="image/jpeg,image/png,image/webp,image/gif">
+          <button type="button" class="btn btn-glass btn-sm photo-lib-mobile" id="mobilePhotoBtn"><?= icon('photo_library') ?> Photo Library</button>
+          <button type="button" class="btn btn-glass btn-sm" data-open-photo-studio><?= icon('auto_fix_high') ?> Studio</button>
+        </div>
       </div>
       <div class="field"><label class="f" for="wa">WhatsApp (only shared after mutual consent)</label><input class="input" id="wa" name="whatsapp" value="<?= e($me['whatsapp']) ?>" placeholder="2547XXXXXXXX"></div>
     </div>
     <div class="field"><label class="f">Vibe status (shown on your card)</label><select class="input" id="vibeSel"><option value="">None</option><?php $found = false; foreach (VIBES as $v): $sel = $me['vibe'] === $v; $found |= $sel; ?><option <?= $sel ? 'selected' : '' ?>><?= e($v) ?></option><?php endforeach; if ($me['vibe'] && !$found): ?><option selected><?= e($me['vibe']) ?></option><?php endif; ?><option value="__custom">Write my own…</option></select></div>
     <div class="card pad" style="background:var(--tint);box-shadow:none;margin-bottom:1rem"><b><?= icon('photo_library') ?> Gallery (up to 6)</b>
       <div class="gal-grid"><?php foreach (gallery($me['id']) as $g): ?><label class="gthumb"><img src="<?= e(media_url($g['file'], 'gallery')) ?>" alt=""><input type="checkbox" name="del_photo[]" value="<?= $g['id'] ?>"><span><?= icon('delete') ?> Remove</span></label><?php endforeach; ?></div>
-      <input class="input" type="file" name="gallery[]" accept="image/*" multiple style="margin-top:.6rem"></div>
+      <input class="input photo-file-desktop" id="galleryIn" type="file" name="gallery[]" accept="image/jpeg,image/png,image/webp,image/gif" multiple style="margin-top:.6rem">
+      <div class="row photo-lib-mobile" style="margin-top:.6rem;gap:.5rem">
+        <button type="button" class="btn btn-glass btn-sm" id="mobileGalleryBtn"><?= icon('add_photo_alternate') ?> Add from Photo Library</button>
+        <span class="small muted" id="mobileGalleryCount"></span>
+      </div></div>
     <div class="card pad" style="background:var(--tint);box-shadow:none;margin-bottom:1rem"><b><?= icon('verified') ?> Photo verification</b>
       <p class="muted small" style="margin:.3rem 0 .6rem"><?php $vs = $me['verify_status']; echo $me['verified'] ? 'You are verified. Thank you for keeping the community real.' : ($vs === 'pending' ? 'Selfie received. We review within 24 hours.' : ($vs === 'rejected' ? 'We could not match your selfie. Try a clear, well-lit photo of your face.' : 'Upload a clear selfie. Our team compares it with your profile photos.')); ?></p>
       <?php if (!$me['verified']): ?><input class="input" type="file" name="selfie" accept="image/*" capture="user"><?php endif; ?></div>
@@ -81,6 +89,13 @@ require __DIR__ . '/includes/header.php'; ?>
   <div class="card pad-lg row between" style="margin-top:1.3rem;flex-wrap:wrap;border:1px solid #f0b8b4"><div><h2 class="h-sm" style="color:#ba1a1a"><?= icon('warning') ?> Delete my account</h2><p class="muted small" style="margin-top:.3rem">Permanently removes your profile, photos, matches and messages.</p></div><button type="button" class="btn btn-danger" data-del-account>Delete account</button></div>
 </div>
 <script>
+document.getElementById('mobilePhotoBtn')?.addEventListener('click', () => document.getElementById('photo')?.click());
+document.getElementById('mobileGalleryBtn')?.addEventListener('click', () => document.getElementById('galleryIn')?.click());
+document.getElementById('galleryIn')?.addEventListener('change', e => {
+  const lbl = document.getElementById('mobileGalleryCount');
+  const n = e.target.files ? e.target.files.length : 0;
+  if (lbl) lbl.textContent = n ? (n + ' photo' + (n > 1 ? 's' : '') + ' selected — tap Save profile') : '';
+});
 document.addEventListener('click', async e => {
   const th = e.target.closest('.gal-grid .gthumb');
   if (!th) return;

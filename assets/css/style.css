@@ -1787,3 +1787,10 @@ input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:50%;bac
   padding:.8rem 1.15rem;background:var(--tint);
   border-top:1px solid rgba(255,133,162,.18);
 }
+
+/* Mobile Photo Library picker (desktop retains standard file input) */
+.photo-lib-mobile{display:none!important}
+@media(max-width:768px){
+  .photo-file-desktop{position:absolute!important;opacity:0!important;pointer-events:none!important;width:1px!important;height:1px!important;overflow:hidden!important}
+  .photo-lib-mobile{display:inline-flex!important;align-items:center}
+}

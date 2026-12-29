@@ -24,7 +24,7 @@ $NAV = [['Menu', [['dashboard.php', 'Dashboard', 'space_dashboard', 'dashboard',
 <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400..700;1,400..700&family=Plus+Jakarta+Sans:wght@400..800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@300..600,0..1&display=block" rel="stylesheet" media="print" onload="this.media='all'">
 <noscript><link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400..700;1,400..700&family=Plus+Jakarta+Sans:wght@400..800&display=swap" rel="stylesheet"><link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@300..600,0..1&display=block" rel="stylesheet"></noscript>
-<link rel="stylesheet" href="<?= url('assets/css/style.css') ?>?v=36">
+<link rel="stylesheet" href="<?= url('assets/css/style.css') ?>?v=37">
 <script>try{var t=localStorage.getItem('as-theme');if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
 </head>
 <body class="<?= $shell ? 'has-shell' : '' ?>" data-base="<?= e(BASE_URL) ?>" data-csrf="<?= csrf() ?>" data-uid="<?= (int)($user['id'] ?? 0) ?>" data-flush="<?= !empty($_SESSION['flush']) ? 1 : 0 ?>">
