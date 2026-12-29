@@ -33,3 +33,8 @@ define('DEBUG', in_array($_SERVER['SERVER_NAME'] ?? 'localhost', ['localhost', '
 define('MPESA_WHATSAPP', '254797948640');
 // Contact form goes through FormSubmit.co to this inbox.
 define('CONTACT_EMAIL', 'allymohammed30112@gmail.com');
+
+// Cloudinary permanent media storage (configured via Vercel Environment Variables)
+define('CLOUDINARY_CLOUD_NAME', getenv('CLOUDINARY_CLOUD_NAME') ?: '');
+define('CLOUDINARY_API_KEY', getenv('CLOUDINARY_API_KEY') ?: '');
+define('CLOUDINARY_API_SECRET', getenv('CLOUDINARY_API_SECRET') ?: '');

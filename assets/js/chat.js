@@ -88,8 +88,9 @@
     if (m.kind === 'system') return `<div class="sys" data-id="${m.id}">${esc(m.body)}</div>`;
     if (m.kind === 'date') return `<div class="dwrap" data-id="${m.id}">${m.card || ''}</div>`;
     let inner;
-    if (m.kind === 'voice') inner = `<div class="voice" data-voice data-src="${BASE}/uploads/voice/${esc(m.media)}" style="background:rgba(255,255,255,.55);color:var(--text)"><button class="pl"><span class="material-symbols-outlined" style="font-variation-settings:'FILL' 1">play_arrow</span></button><div class="tx"><b>Voice note</b><span>${m.duration || 0}s</span></div><span class="wave">${Array.from({ length: 12 }, (_, i) => `<i style="--h:${6 + (i * 7) % 15}px;--i:${i}"></i>`).join('')}</span></div>`;
-    else if (m.kind === 'image') inner = `<img class="pic" src="${BASE}/uploads/chat/${esc(m.media)}" alt="Photo">`;
+    const mediaSrc = (dir, v) => (!v ? '' : (/^(https?:|\/\/|data:)/i.test(v) ? v : `${BASE}/uploads/${dir}/${v}`));
+    if (m.kind === 'voice') inner = `<div class="voice" data-voice data-src="${esc(mediaSrc('voice', m.media))}" style="background:rgba(255,255,255,.55);color:var(--text)"><button class="pl"><span class="material-symbols-outlined" style="font-variation-settings:'FILL' 1">play_arrow</span></button><div class="tx"><b>Voice note</b><span>${m.duration || 0}s</span></div><span class="wave">${Array.from({ length: 12 }, (_, i) => `<i style="--h:${6 + (i * 7) % 15}px;--i:${i}"></i>`).join('')}</span></div>`;
+    else if (m.kind === 'image') inner = `<img class="pic" src="${esc(mediaSrc('chat', m.media))}" alt="Photo">`;
     else inner = esc(m.body).replace(/\n/g, '<br>');
     return `<div class="bub ${m.mine ? 'out' : 'in'}${first ? ' first' : ''}" data-id="${m.id}">${m.mine ? `<button class="unsend" data-unsend="${m.id}" title="Unsend" aria-label="Unsend"><span class="material-symbols-outlined">close</span></button>` : ''}${inner}<div class="meta">${esc(m.time)}${m.mine ? '<span class="material-symbols-outlined rd" style="font-size:14px">done</span>' : ''}</div></div>`;
   }

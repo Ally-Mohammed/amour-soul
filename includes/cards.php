@@ -21,7 +21,7 @@ function wave_bars(int $seed = 7, int $n = 14): string {
 }
 function voice_card(array $u): string {
     if (empty($u['voice_intro'])) return '';
-    $src = $u['voice_intro'] === 'demo' ? '' : url('uploads/voice/' . $u['voice_intro']);
+    $src = media_url($u['voice_intro'], 'voice') ?? '';
     return '<div class="voice" data-voice data-src="' . e($src) . '"><button class="pl" aria-label="Play voice intro">' . icon('play_arrow', true) . '</button>
       <div class="tx"><b>Voice intro</b><span>' . e($u['voice_caption'] ?: 'Say hello with my voice…') . '</span></div>' . wave_bars($u['id']) . '</div>';
 }

@@ -123,12 +123,7 @@ case 'post': {
         if (!in_array($ext, ['jpg', 'png', 'webp'])) $ext = 'jpg';
         $decoded = base64_decode(substr($b64, strpos($b64, ',') + 1), true);
         if ($decoded && strlen($decoded) <= UPLOAD_MAX_MB * 1048576 && ($info = @getimagesizefromstring($decoded)) && in_array($info[2], [IMAGETYPE_JPEG, IMAGETYPE_PNG, IMAGETYPE_WEBP], true)) {
-            $pdir = __DIR__ . '/uploads/posts';
-            if (!is_dir($pdir)) @mkdir($pdir, 0755, true);
-            $name = bin2hex(random_bytes(10)) . '.' . $ext;
-            if (file_put_contents($pdir . '/' . $name, $decoded)) {
-                $media = $name;
-            }
+            $media = save_raw_file($decoded, 'posts', $ext);
         }
     }
     if (!$media) {
@@ -205,13 +200,8 @@ case 'feed_sync': {
 
 case 'update_avatar': {
     $rmOld = function () use ($me) {
-        if (!empty($me['photo']) && !str_starts_with($me['photo'], 'http')) {
-            $old = __DIR__ . '/uploads/avatars/' . basename($me['photo']);
-            if (is_file($old)) @unlink($old);
-        }
+        unlink_local_media('avatars', $me['photo'] ?? '');
     };
-    $dir = __DIR__ . '/uploads/avatars';
-    if (!is_dir($dir)) @mkdir($dir, 0755, true);
     $data = $_POST['image'] ?? '';
     if (empty($data)) {
         if (!empty($_FILES['photo'])) {
@@ -219,7 +209,7 @@ case 'update_avatar': {
             if ($fn) {
                 $rmOld();
                 q('UPDATE users SET photo=? WHERE id=?', [$fn, $uid]);
-                out(['ok' => true, 'photo' => url('uploads/avatars/' . $fn)]);
+                out(['ok' => true, 'photo' => media_url($fn, 'avatars')]);
             }
         }
         out(['error' => 'No image provided'], 400);
@@ -230,11 +220,11 @@ case 'update_avatar': {
         if (!in_array($ext, ['jpg', 'png', 'webp'])) $ext = 'jpg';
         $decoded = base64_decode($matches[2], true);
         if ($decoded && strlen($decoded) <= UPLOAD_MAX_MB * 1048576 && ($info = @getimagesizefromstring($decoded)) && in_array($info[2], [IMAGETYPE_JPEG, IMAGETYPE_PNG, IMAGETYPE_WEBP], true)) {
-            $name = bin2hex(random_bytes(10)) . '.' . $ext;
-            if (file_put_contents($dir . '/' . $name, $decoded)) {
+            $saved = save_raw_file($decoded, 'avatars', $ext);
+            if ($saved) {
                 $rmOld();
-                q('UPDATE users SET photo=? WHERE id=?', [$name, $uid]);
-                out(['ok' => true, 'photo' => url('uploads/avatars/' . $name)]);
+                q('UPDATE users SET photo=? WHERE id=?', [$saved, $uid]);
+                out(['ok' => true, 'photo' => media_url($saved, 'avatars')]);
             }
         }
     }
@@ -242,10 +232,7 @@ case 'update_avatar': {
 }
 
 case 'remove_avatar': {
-    if (!empty($me['photo']) && !str_starts_with($me['photo'], 'http')) {
-        $old = __DIR__ . '/uploads/avatars/' . basename($me['photo']);
-        if (is_file($old)) @unlink($old);
-    }
+    unlink_local_media('avatars', $me['photo'] ?? '');
     q('UPDATE users SET photo=NULL WHERE id=?', [$uid]);
     [$a, $b] = AVATAR_TONES[$uid % count(AVATAR_TONES)];
     $ini = mb_strtoupper(mb_substr($me['name'], 0, 1));
@@ -456,16 +443,16 @@ case 'delete_chat': {
 case 'chat_prefs_save': {
     ensure_chat_tables();
     $curRow = q('SELECT prefs_json, wallpaper_file FROM chat_prefs WHERE user_id=?', [$uid])->fetch();
-    $oldFile = $curRow ? basename((string)($curRow['wallpaper_file'] ?? '')) : '';
+    $oldFile = $curRow ? trim((string)($curRow['wallpaper_file'] ?? '')) : '';
     $newFile = $oldFile;
     if (!empty($_POST['remove_wallpaper'])) {
-        if ($oldFile !== '') @unlink(__DIR__ . '/uploads/wallpapers/' . $oldFile);
+        unlink_local_media('wallpapers', $oldFile);
         $newFile = '';
     }
     if (!empty($_FILES['wallpaper_file']) && ($_FILES['wallpaper_file']['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_OK) {
         $up = save_upload('wallpaper_file', 'wallpapers');
         if (!$up) out(['error' => 'Wallpaper image failed validation (max ' . UPLOAD_MAX_MB . 'MB).'], 400);
-        if ($oldFile !== '' && $oldFile !== $up) @unlink(__DIR__ . '/uploads/wallpapers/' . $oldFile);
+        if ($oldFile !== '' && $oldFile !== $up) unlink_local_media('wallpapers', $oldFile);
         $newFile = $up;
     }
     $themes = ['default', 'midnight', 'ocean', 'emerald', 'sunset', 'lavender'];
@@ -490,7 +477,7 @@ case 'chat_prefs_save': {
 case 'chat_prefs_reset': {
     ensure_chat_tables();
     $old = q('SELECT wallpaper_file FROM chat_prefs WHERE user_id=?', [$uid])->fetchColumn();
-    if ($old) @unlink(__DIR__ . '/uploads/wallpapers/' . basename((string)$old));
+    if ($old) unlink_local_media('wallpapers', (string)$old);
     q('DELETE FROM chat_prefs WHERE user_id=?', [$uid]);
     out(['ok' => true, 'prefs' => get_chat_prefs($uid)]);
 }
@@ -498,14 +485,14 @@ case 'chat_prefs_reset': {
 case 'post_delete': {
     $r = q('SELECT media FROM posts WHERE id=? AND user_id=?', [$int('post'), $uid])->fetch();
     if (!$r) out(['error' => 'You can only delete your own moments.'], 403);
-    if ($r['media']) @unlink(__DIR__ . '/uploads/posts/' . basename($r['media']));
+    if ($r['media']) unlink_local_media('posts', $r['media']);
     q('DELETE FROM posts WHERE id=?', [$int('post')]); out(['ok' => true]);
 }
 
 case 'delete_account': {
     if ($me['role'] === 'admin') out(['error' => 'Admin accounts cannot be deleted here.'], 403);
     if (!password_verify($_POST['password'] ?? '', $me['password_hash'])) out(['error' => 'That password is not correct.'], 403);
-    $rm = function ($dir, $f) { if ($f) @unlink(__DIR__ . '/uploads/' . $dir . '/' . basename($f)); };
+    $rm = function ($dir, $f) { unlink_local_media($dir, $f); };
     $rm('avatars', $me['photo']); $rm('voice', $me['voice_intro']); $rm('verify', $me['verify_selfie']);
     foreach (gallery($uid) as $g) $rm('gallery', $g['file']);
     foreach (q("SELECT media,kind FROM messages WHERE from_id=? AND media IS NOT NULL", [$uid])->fetchAll() as $m) $rm($m['kind'] === 'voice' ? 'voice' : 'chat', $m['media']);

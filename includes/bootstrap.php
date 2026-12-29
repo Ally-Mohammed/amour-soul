@@ -227,6 +227,73 @@ function mutual_match(int $a, int $b): bool {
 function notify(int $uid, string $type, string $text, ?string $link = null): void {
     q('INSERT INTO notifications (user_id,type,text,link) VALUES (?,?,?,?)', [$uid, $type, $text, $link]);
 }
+function is_remote_url(?string $val): bool {
+    $v = trim((string)$val);
+    return $v !== '' && (str_starts_with($v, 'http://') || str_starts_with($v, 'https://') || str_starts_with($v, '//') || str_starts_with($v, 'data:'));
+}
+function media_url(?string $val, string $folder): ?string {
+    $v = trim((string)$val);
+    if ($v === '' || $v === 'demo') return null;
+    if (is_remote_url($v)) return $v;
+    return url('uploads/' . trim($folder, '/') . '/' . $v);
+}
+function unlink_local_media(string $dir, ?string $val): void {
+    $v = trim((string)$val);
+    if ($v === '' || $v === 'demo' || is_remote_url($v)) return;
+    $p = __DIR__ . '/../uploads/' . basename($dir) . '/' . basename($v);
+    if (is_file($p)) @unlink($p);
+}
+function cloudinary_enabled(): bool {
+    return CLOUDINARY_CLOUD_NAME !== '' && CLOUDINARY_API_KEY !== '' && CLOUDINARY_API_SECRET !== '' && function_exists('curl_init');
+}
+function cloudinary_upload(string $filePath, string $folder, string $resourceType = 'auto'): ?string {
+    if (!cloudinary_enabled() || !is_file($filePath)) return null;
+    $ts = time();
+    $sig = sha1('folder=' . $folder . '&timestamp=' . $ts . CLOUDINARY_API_SECRET);
+    $url = 'https://api.cloudinary.com/v1_1/' . rawurlencode(CLOUDINARY_CLOUD_NAME) . '/' . $resourceType . '/upload';
+    $ch = curl_init($url);
+    curl_setopt_array($ch, [
+        CURLOPT_POST => true,
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_CONNECTTIMEOUT => 5,
+        CURLOPT_TIMEOUT => 25,
+        CURLOPT_POSTFIELDS => [
+            'file' => new CURLFile($filePath),
+            'api_key' => CLOUDINARY_API_KEY,
+            'timestamp' => $ts,
+            'folder' => $folder,
+            'signature' => $sig,
+        ],
+    ]);
+    $res = curl_exec($ch);
+    $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    curl_close($ch);
+    if ($code >= 200 && $code < 300 && $res) {
+        $j = json_decode($res, true);
+        if (!empty($j['secure_url'])) return (string)$j['secure_url'];
+    }
+    return null;
+}
+function save_raw_file(string $bytes, string $dir, string $ext = 'jpg'): ?string {
+    $safeDir = basename($dir);
+    $ext = preg_replace('/[^a-z0-9]/i', '', $ext) ?: 'jpg';
+    if (cloudinary_enabled()) {
+        $tmp = tempnam(sys_get_temp_dir(), 'as_') . '.' . $ext;
+        if (@file_put_contents($tmp, $bytes) !== false) {
+            $url = cloudinary_upload($tmp, 'amour-soul/' . $safeDir, 'auto');
+            @unlink($tmp);
+            if ($url) return $url;
+        }
+    }
+    $targetDir = __DIR__ . '/../uploads/' . $safeDir;
+    if (!is_dir($targetDir)) @mkdir($targetDir, 0755, true);
+    if (!is_dir($targetDir) || !is_writable($targetDir)) {
+        $targetDir = rtrim(sys_get_temp_dir(), '/\\') . '/uploads/' . $safeDir;
+        if (!is_dir($targetDir)) @mkdir($targetDir, 0755, true);
+    }
+    $name = bin2hex(random_bytes(10)) . '.' . $ext;
+    return @file_put_contents($targetDir . '/' . $name, $bytes) !== false ? $name : null;
+}
 function save_upload(string $field, string $dir, array $allowed = ['jpg','jpeg','png','webp','gif']): ?string {
     if (empty($_FILES[$field]) || $_FILES[$field]['error'] !== UPLOAD_ERR_OK) return null;
     $f = $_FILES[$field];
@@ -243,10 +310,15 @@ function save_upload(string $field, string $dir, array $allowed = ['jpg','jpeg',
         if ($fi) finfo_close($fi);
         if ($mime && !str_starts_with($mime, 'audio/') && !str_starts_with($mime, 'video/') && $mime !== 'application/octet-stream') return null;
     }
-    $targetDir = __DIR__ . '/../uploads/' . basename($dir);
+    $safeDir = basename($dir);
+    if (cloudinary_enabled()) {
+        $url = cloudinary_upload($f['tmp_name'], 'amour-soul/' . $safeDir, 'auto');
+        if ($url) return $url;
+    }
+    $targetDir = __DIR__ . '/../uploads/' . $safeDir;
     if (!is_dir($targetDir)) @mkdir($targetDir, 0755, true);
     if (!is_dir($targetDir) || !is_writable($targetDir)) {
-        $targetDir = rtrim(sys_get_temp_dir(), '/\\') . '/uploads/' . basename($dir);
+        $targetDir = rtrim(sys_get_temp_dir(), '/\\') . '/uploads/' . $safeDir;
         if (!is_dir($targetDir)) @mkdir($targetDir, 0755, true);
     }
     $name = bin2hex(random_bytes(10)) . '.' . $ext;
@@ -288,8 +360,13 @@ function get_chat_prefs(int $uid): array {
     $walls  = ['none', 'hearts', 'silk', 'stars', 'sand', 'custom'];
     $bubs   = ['rounded', 'modern', 'sharp', 'glass'];
     $btns   = ['pill', 'soft', 'outline', 'gradient'];
-    $wf = basename((string)($row['wallpaper_file'] ?? ''));
-    $wUrl = ($wf !== '' && is_file(__DIR__ . '/../uploads/wallpapers/' . $wf)) ? url('uploads/wallpapers/' . $wf) : '';
+    $rawWf = trim((string)($row['wallpaper_file'] ?? ''));
+    if ($rawWf !== '' && is_remote_url($rawWf)) {
+        $wUrl = $rawWf;
+    } else {
+        $wf = basename($rawWf);
+        $wUrl = ($wf !== '' && is_file(__DIR__ . '/../uploads/wallpapers/' . $wf)) ? url('uploads/wallpapers/' . $wf) : '';
+    }
     $theme = in_array($j['theme'] ?? '', $themes, true) ? $j['theme'] : 'default';
     $wall  = in_array($j['wallpaper'] ?? '', $walls, true) ? $j['wallpaper'] : 'none';
     if ($wall === 'custom' && $wUrl === '') $wall = 'none';

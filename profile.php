@@ -8,13 +8,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $intent = array_key_exists($_POST['intent'] ?? '', INTENTS) ? $_POST['intent'] : $me['intent'];
     $seek = in_array($_POST['seeking'] ?? '', ['woman', 'man', 'everyone']) ? $_POST['seeking'] : $me['seeking'];
     $photo = save_upload('photo', 'avatars') ?: (!empty($_POST['remove_photo']) ? null : $me['photo']);
-    if ($photo !== $me['photo'] && !empty($me['photo']) && !str_starts_with($me['photo'], 'http')) {
-        @unlink(__DIR__ . '/uploads/avatars/' . basename($me['photo']));
-    }
+    if ($photo !== $me['photo']) unlink_local_media('avatars', $me['photo'] ?? '');
     $voice = save_upload('voice', 'voice', ['webm', 'ogg', 'mp3', 'm4a', 'wav', 'mp4']) ?: $me['voice_intro'];
-    if ($voice !== $me['voice_intro'] && !empty($me['voice_intro']) && $me['voice_intro'] !== 'demo') {
-        @unlink(__DIR__ . '/uploads/voice/' . basename($me['voice_intro']));
-    }
+    if ($voice !== $me['voice_intro']) unlink_local_media('voice', $me['voice_intro'] ?? '');
     $wa = preg_replace('/\D/', '', $_POST['whatsapp'] ?? '') ?: null;
     q('UPDATE users SET name=?,city=?,area=?,occupation=?,bio=?,intent=?,seeking=?,heart_compass=?,dream_canvas=?,voice_caption=?,voice_intro=?,photo=?,whatsapp=? WHERE id=?',
       [mb_substr(trim($_POST['name'] ?? $me['name']), 0, 80) ?: $me['name'], $city, mb_substr(trim($_POST['area'] ?? ''), 0, 80) ?: null, mb_substr(trim($_POST['occupation'] ?? ''), 0, 120) ?: null,
@@ -28,7 +24,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if ($f = save_upload('g1', 'gallery')) { q('INSERT INTO user_photos (user_id,file,sort) VALUES (?,?,?)', [$me['id'], $f, $have]); $have++; }
         }
     }
-    foreach ((array)($_POST['del_photo'] ?? []) as $pid) { $r = q('SELECT file FROM user_photos WHERE id=? AND user_id=?', [(int)$pid, $me['id']])->fetch(); if ($r) { @unlink(__DIR__ . '/uploads/gallery/' . basename($r['file'])); q('DELETE FROM user_photos WHERE id=?', [(int)$pid]); } }
+    foreach ((array)($_POST['del_photo'] ?? []) as $pid) { $r = q('SELECT file FROM user_photos WHERE id=? AND user_id=?', [(int)$pid, $me['id']])->fetch(); if ($r) { unlink_local_media('gallery', $r['file']); q('DELETE FROM user_photos WHERE id=?', [(int)$pid]); } }
     if ($sf = save_upload('selfie', 'verify')) q("UPDATE users SET verify_selfie=?, verify_status='pending' WHERE id=?", [$sf, $me['id']]);
     q('DELETE FROM user_interests WHERE user_id=?', [$me['id']]);
     foreach (array_slice((array)($_POST['tags'] ?? []), 0, 8) as $t) if (in_array($t, INTERESTS)) q('INSERT IGNORE INTO user_interests VALUES (?,?)', [$me['id'], $t]);
@@ -75,7 +71,7 @@ require __DIR__ . '/includes/header.php'; ?>
     </div>
     <div class="field"><label class="f">Vibe status (shown on your card)</label><select class="input" id="vibeSel"><option value="">None</option><?php $found = false; foreach (VIBES as $v): $sel = $me['vibe'] === $v; $found |= $sel; ?><option <?= $sel ? 'selected' : '' ?>><?= e($v) ?></option><?php endforeach; if ($me['vibe'] && !$found): ?><option selected><?= e($me['vibe']) ?></option><?php endif; ?><option value="__custom">Write my own…</option></select></div>
     <div class="card pad" style="background:var(--tint);box-shadow:none;margin-bottom:1rem"><b><?= icon('photo_library') ?> Gallery (up to 6)</b>
-      <div class="gal-grid"><?php foreach (gallery($me['id']) as $g): ?><label class="gthumb"><img src="<?= url('uploads/gallery/' . e($g['file'])) ?>" alt=""><input type="checkbox" name="del_photo[]" value="<?= $g['id'] ?>"><span><?= icon('delete') ?> Remove</span></label><?php endforeach; ?></div>
+      <div class="gal-grid"><?php foreach (gallery($me['id']) as $g): ?><label class="gthumb"><img src="<?= e(media_url($g['file'], 'gallery')) ?>" alt=""><input type="checkbox" name="del_photo[]" value="<?= $g['id'] ?>"><span><?= icon('delete') ?> Remove</span></label><?php endforeach; ?></div>
       <input class="input" type="file" name="gallery[]" accept="image/*" multiple style="margin-top:.6rem"></div>
     <div class="card pad" style="background:var(--tint);box-shadow:none;margin-bottom:1rem"><b><?= icon('verified') ?> Photo verification</b>
       <p class="muted small" style="margin:.3rem 0 .6rem"><?php $vs = $me['verify_status']; echo $me['verified'] ? 'You are verified. Thank you for keeping the community real.' : ($vs === 'pending' ? 'Selfie received. We review within 24 hours.' : ($vs === 'rejected' ? 'We could not match your selfie. Try a clear, well-lit photo of your face.' : 'Upload a clear selfie. Our team compares it with your profile photos.')); ?></p>

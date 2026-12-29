@@ -38,8 +38,8 @@ function render_msg(array $m, int $uid, bool $first = true): string {
     if ($m['kind'] === 'date') return '<div class="dwrap" data-id="' . $m['id'] . '">' . date_card_html((int)$m['body'], $uid) . '</div>';
     if ($m['kind'] === 'system') return '<div class="sys" data-id="' . $m['id'] . '">' . e($m['body']) . '</div>';
     $mine = (int)$m['from_id'] === $uid; $in = '';
-    if ($m['kind'] === 'voice') $in = '<div class="voice" data-voice data-src="' . url('uploads/voice/' . $m['media']) . '" style="background:rgba(255,255,255,.55);color:var(--text)"><button class="pl">' . icon('play_arrow', true) . '</button><div class="tx"><b>Voice note</b><span>' . (int)$m['duration'] . 's</span></div>' . wave_bars((int)$m['id'], 12) . '</div>';
-    elseif ($m['kind'] === 'image') $in = '<img class="pic" src="' . url('uploads/chat/' . $m['media']) . '" alt="Photo">';
+    if ($m['kind'] === 'voice') $in = '<div class="voice" data-voice data-src="' . e(media_url($m['media'], 'voice') ?? '') . '" style="background:rgba(255,255,255,.55);color:var(--text)"><button class="pl">' . icon('play_arrow', true) . '</button><div class="tx"><b>Voice note</b><span>' . (int)$m['duration'] . 's</span></div>' . wave_bars((int)$m['id'], 12) . '</div>';
+    elseif ($m['kind'] === 'image') $in = '<img class="pic" src="' . e(media_url($m['media'], 'chat') ?? '') . '" alt="Photo">';
     else $in = nl2br(e($m['body']));
     $tick = $mine ? '<span class="material-symbols-outlined rd" style="font-size:14px;' . ($m['read_at'] ? 'color:var(--blush)' : '') . '">' . ($m['read_at'] ? 'done_all' : 'done') . '</span>' : '';
     return '<div class="bub ' . ($mine ? 'out' : 'in') . ($first ? ' first' : '') . '" data-id="' . $m['id'] . '">' . ($mine ? '<button class="unsend" data-unsend="' . $m['id'] . '" title="Unsend" aria-label="Unsend">' . icon('close') . '</button>' : '') . $in . '<div class="meta">' . date('g:i a', strtotime($m['created_at'])) . $tick . '</div></div>';

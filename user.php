@@ -16,7 +16,7 @@ foreach (array_slice($c['shared'], 0, 2) as $t) $ice[] = "We both love $t. What'
 if ($u['heart_compass']) $ice[] = "You said the key to your heart is something special. Tell me the story behind it?";
 $ice[] = "What does a perfect slow Sunday look like for you?"; $ice[] = "Coffee, chai or something stronger on a first date?";
 $ice = array_slice($ice, 0, 4);
-$photos = []; if ($p = photo_url($u)) $photos[] = $p; foreach ($pics as $g) $photos[] = url('uploads/gallery/' . $g['file']);
+$photos = []; if ($p = photo_url($u)) $photos[] = $p; foreach ($pics as $g) $photos[] = media_url($g['file'], 'gallery');
 [$g1, $g2] = AVATAR_TONES[$u['id'] % 6];
 $partial = !empty($_GET['partial']);
 if ($partial) { ?>

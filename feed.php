@@ -27,7 +27,7 @@ $storiesData = array_map(function($s) {
         'city' => $s['city'] ?? '',
         'photo' => photo_url(['id' => $s['uid'], 'name' => $s['name'], 'photo' => $s['photo']]),
         'caption' => $s['caption'],
-        'media' => $s['media'] ? url('uploads/stories/' . $s['media']) : null,
+        'media' => $s['media'] ? media_url($s['media'], 'stories') : null,
         'time' => time_ago($s['created_at'])
     ];
 }, $stories);
@@ -60,7 +60,7 @@ window.__ME_USER = { id: <?= (int)$me['id'] ?>, name: <?= json_encode($me['name'
     <div class="stories" style="margin-top:.8rem">
       <button class="story add" data-open="storyModal" style="border:2px dashed var(--rosegold)"><span style="text-align:center"><?= icon('add_circle', true) ?><br><b style="font-size:11px">Share your aura</b></span></button>
       <?php foreach ($stories as $si => $s): [$g1, $g2] = AVATAR_TONES[$s['id'] % 6];
-        $sBg = $s['media'] ? 'background-image:url(\'' . url('uploads/stories/' . e($s['media'])) . '\');background-size:cover;background-position:center;' : 'background:linear-gradient(160deg,' . $g1 . ',' . $g2 . ');'; ?>
+        $sBg = $s['media'] ? 'background-image:url(\'' . e(media_url($s['media'], 'stories')) . '\');background-size:cover;background-position:center;' : 'background:linear-gradient(160deg,' . $g1 . ',' . $g2 . ');'; ?>
         <div class="story aura-story-card" style="<?= $sBg ?>cursor:pointer" data-story-idx="<?= $si ?>" role="button" tabindex="0" title="View aura by <?= e($s['name']) ?>" onclick="window.openStory && window.openStory(<?= $si ?>)">
           <?= avatar(['id' => $s['uid'], 'name' => $s['name'], 'photo' => $s['photo']], 34, 'story-av-ring') ?>
           <span class="c" style="background:linear-gradient(0deg,rgba(0,0,0,.75) 0%,rgba(0,0,0,.1) 100%);padding:.4rem"><?= e($s['caption']) ?><br><span style="opacity:.9;font-weight:600"><?= e(explode(' ', $s['name'])[0]) ?></span></span>
@@ -147,12 +147,13 @@ window.__ME_USER = { id: <?= (int)$me['id'] ?>, name: <?= json_encode($me['name'
       </div>
       
       <?php if ($p['media']): 
-        $isVid = preg_match('/\.(mp4|webm|mov)$/i', $p['media']); ?>
-        <div class="media" data-lightbox="<?= $p['id'] ?>" data-media="<?= url('uploads/posts/' . e($p['media'])) ?>" data-is-video="<?= $isVid ? '1' : '0' ?>" data-author="<?= e($p['name']) ?>" data-author-id="<?= (int)$p['uid'] ?>" data-author-photo="<?= e(photo_url(['id' => $p['uid'], 'name' => $p['name'], 'photo' => $p['photo']]) ?? '') ?>" data-city="<?= e($p['city']) ?>" data-caption="<?= e($p['body']) ?>" role="button" tabindex="0" title="Click to view large photo" style="cursor:pointer">
+        $isVid = preg_match('/\.(mp4|webm|mov)(\?|$)/i', $p['media']);
+        $pmUrl = media_url($p['media'], 'posts'); ?>
+        <div class="media" data-lightbox="<?= $p['id'] ?>" data-media="<?= e($pmUrl) ?>" data-is-video="<?= $isVid ? '1' : '0' ?>" data-author="<?= e($p['name']) ?>" data-author-id="<?= (int)$p['uid'] ?>" data-author-photo="<?= e(photo_url(['id' => $p['uid'], 'name' => $p['name'], 'photo' => $p['photo']]) ?? '') ?>" data-city="<?= e($p['city']) ?>" data-caption="<?= e($p['body']) ?>" role="button" tabindex="0" title="Click to view large photo" style="cursor:pointer">
           <?php if ($isVid): ?>
-            <video src="<?= url('uploads/posts/' . e($p['media'])) ?>" controls playsinline style="width:100%;max-height:420px;object-fit:cover;display:block"></video>
+            <video src="<?= e($pmUrl) ?>" controls playsinline style="width:100%;max-height:420px;object-fit:cover;display:block"></video>
           <?php else: ?>
-            <img src="<?= url('uploads/posts/' . e($p['media'])) ?>" alt="" loading="lazy" style="pointer-events:auto">
+            <img src="<?= e($pmUrl) ?>" alt="" loading="lazy" style="pointer-events:auto">
           <?php endif; ?>
           <?php if ($p['mood']): ?><span class="gl mood"><?= e($p['mood']) ?></span><?php endif; ?>
           <span class="media-zoom-hint"><?= icon('fullscreen') ?></span>
